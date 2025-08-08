@@ -1,0 +1,27 @@
+{
+  "name": "product-configuration-pos",
+  "version": "1.0.0",
+  "description": "Product options and customization for Shopify POS",
+  "main": "src/Action.tsx",
+  "scripts": {
+    "build": "shopify app build",
+    "dev": "shopify app dev",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@shopify/ui-extensions-react": "^2024.7.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "typescript": "^4.9.5"
+  },
+  "files": [
+    "build/",
+    "src/",
+    "shopify.extension.toml",
+    "tsconfig.json"
+  ]
+}

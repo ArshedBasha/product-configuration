@@ -1,0 +1,14 @@
+api_version = "2024-07"
+
+[[extensions]]
+type = "ui_extension"
+name = "Product Configuration POS"
+handle = "product-configuration-pos"
+
+[extensions.capabilities]
+network_access = true
+
+[[extensions.targeting]]
+module = "./src/Action.tsx"
+target = "pos.product-details.action.render"
+

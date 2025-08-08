@@ -1,0 +1,184 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
+// enough when changing adapters.
+// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more informations
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+model Session {
+  id          String    @id
+  shop        String
+  state       String
+  isOnline    Boolean   @default(false)
+  scope       String?
+  expires     DateTime?
+  accessToken String
+  userId      BigInt?
+  firstName   String?
+  lastName    String?
+  email       String?
+  accountOwner Boolean  @default(false)
+  locale      String?
+  collaborator Boolean? @default(false)
+  emailVerified Boolean? @default(false)
+}
+
+// New models for Product Options functionality
+model Shop {
+  id        String   @id @default(cuid())
+  domain    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  productOptions ProductOption[]
+  productOptionSets ProductOptionSet[] 
+}
+
+model ProductOption {
+  id          String   @id @default(cuid())
+  shopId      String
+  productId   String
+  name        String
+  type        OptionType
+  required    Boolean  @default(false)
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Metadata
+  optionSetName String? // The name of the option set this option belongs to
+  helpText      String? // Optional help text for customers
+  placeholder   String? // Placeholder text for input fields
+  
+  // File upload specific fields
+  maxFileSize   Float?  // Max file size in MB
+  allowedTypes  String? // JSON array of allowed file types
+
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  values      OptionValue[]
+  
+  // Simplified dependency relationships
+  parentDependencies OptionDependency[] @relation("ParentOption")
+  childDependencies  OptionDependency[] @relation("ChildOption")
+  
+  @@unique([shopId, productId, name])
+  @@index([shopId, productId])
+  @@index([type])
+  @@index([optionSetName])
+}
+
+model OptionValue {
+  id              String   @id @default(cuid())
+  optionId        String
+  value           String
+  displayValue    String?  // Optional display value (different from internal value)
+  priceAdjustment Float    @default(0)
+  priceType       PriceType @default(FIXED)
+  percentageValue Float?                   
+  leadTimeDays    Int?
+  position        Int      @default(0)
+  
+  // Visual properties for swatches
+  colorCode       String?  // For color swatches
+  imageUrl        String?  // For image swatches
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  option          ProductOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  
+  // Dependencies that trigger when this value is selected
+  triggerDependencies OptionDependency[] @relation("TriggerValue")
+}
+
+// SIMPLIFIED DEPENDENCY MODEL
+model OptionDependency {
+  id              String   @id @default(cuid())
+  
+  // What triggers this dependency
+  parentOptionId  String   // The option that controls this dependency
+  parentValueId   String   // The specific value that triggers this dependency
+  
+  // What gets affected
+  childOptionId   String   // The option that gets shown/hidden/required
+  
+  // What happens
+  action          DependencyAction
+  
+  // Which values to show (JSON array of value IDs or "all")
+  targetValues    String   @default("all") // JSON: ["value1", "value2"] or "all"
+  
+  // Conditions
+  isActive        Boolean  @default(true)
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  parentOption    ProductOption @relation("ParentOption", fields: [parentOptionId], references: [id], onDelete: Cascade)
+  childOption     ProductOption @relation("ChildOption", fields: [childOptionId], references: [id], onDelete: Cascade)
+  parentValue     OptionValue   @relation("TriggerValue", fields: [parentValueId], references: [id], onDelete: Cascade)
+  
+  @@unique([parentOptionId, parentValueId, childOptionId])
+  @@index([parentOptionId])
+  @@index([childOptionId])
+}
+
+model ProductOptionSet {
+  id              String   @id @default(cuid())
+  shopId          String
+  productId       String   // Shopify product ID (e.g., "gid://shopify/Product/123")
+  optionSetId     String   // Internal option set ID (e.g., "product_123456")
+  optionSetName   String   // Name of the option set for easy reference
+  
+  // Additional metadata
+  isActive        Boolean  @default(true)
+  priority        Int      @default(0) // For ordering multiple option sets
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  shop            Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  
+  @@unique([shopId, productId, optionSetId])
+  @@index([shopId, optionSetId])
+  @@index([shopId, productId])
+  @@index([optionSetName])
+}
+
+enum OptionType {
+  TEXT
+  TEXTAREA
+  SELECT
+  RADIO
+  CHECKBOX
+  FILE_UPLOAD
+  DATE
+  NUMBER
+  COLOR_SWATCH
+  IMAGE_SWATCH
+}
+
+enum DependencyAction {
+  SHOW        // Show the child option
+  HIDE        // Hide the child option
+  REQUIRE     // Make the child option required
+  UNREQUIRE   // Make the child option optional
+  SHOW_VALUES // Show specific values in child option
+  HIDE_VALUES // Hide specific values in child option
+}
+
+enum PriceType {
+  FIXED        // Fixed amount: +$10, -$5
+  PERCENTAGE   // Percentage: +10%, -5% 
+  FREE         // No additional cost
+  OVERRIDE     // Override base product price
+}
